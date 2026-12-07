@@ -1,0 +1,24 @@
+{% extends "base.html" %}{% block c %}
+<div class="row ph"><div><h2>Your Projects</h2><p class="mut">Deploy and manage your Python projects.</p></div><button class="btn" onclick="$('#dlg').showModal()">New project</button></div>
+<div id="list" class="grid"><div class="card sk"></div><div class="card sk"></div><div class="card sk"></div></div>
+<dialog id="dlg"><form class="card" onsubmit="create(event)"><h3 style="margin-bottom:18px">New project</h3>
+<label>Project name</label><input id="nm" placeholder="My bot" maxlength="40" autocomplete="off">
+<label class="drop" id="dz"><input id="fl" type="file" multiple hidden><svg viewBox="0 0 24 24"><path d="M12 16V4m0 0l-4 4m4-4l4 4M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg><b>Choose files or drop them here</b><span class="mut" id="fn" style="font-size:13.5px">.py, .zip, requirements.txt - 15 MB max</span></label>
+<div class="prog"><i id="pg"></i></div>
+<div class="row"><button type="button" class="btn ghost" onclick="$('#dlg').close()">Cancel</button><button class="btn" id="go">Deploy</button></div></form></dialog>
+{% endblock %}{% block s %}<script>
+const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let first=true;
+async function load(){try{const d=await api("/api/projects");const h=d.length?d.map((p,i)=>{const c=p.installing?"warn":p.running?"on":"";return `<a class="card proj ${first?"fade":""}" style="animation-delay:${i*70}ms" href="/project/${p.id}"><div class="row"><small class="mut" style="font-weight:700;letter-spacing:1.5px">${esc((p.kind||"Python").toUpperCase())}</small><b class="st ${p.running?"ok":"mut"}"><span class="dot ${c}"></span>${p.installing?"INSTALLING":p.running?"RUNNING":"STOPPED"}</b></div><div class="pn"><img class="pyi" src="/static/python.svg" alt=""><h3>${esc(p.name)}</h3></div></a>`}).join(""):`<div class="card empty fade"><img class="pyi big floaty" src="/static/python.svg" alt=""><h3>No projects yet</h3><p class="mut">Upload a Python file or zip to deploy your first project.</p><button class="btn" style="width:auto" onclick="$('#dlg').showModal()">New project</button></div>`;
+if(h!==load.h){$("#list").innerHTML=h;load.h=h}first=false}catch(e){}}
+const fl=$("#fl"),dz=$("#dz");
+fl.onchange=()=>{$("#fn").textContent=[...fl.files].map(f=>f.name).join(", ")||".py, .zip, requirements.txt - 15 MB max"};
+["dragenter","dragover"].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.add("over")}));
+["dragleave","drop"].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.remove("over")}));
+dz.addEventListener("drop",e=>{fl.files=e.dataTransfer.files;fl.onchange()});
+function create(e){e.preventDefault();if(!fl.files.length)return toast("Choose a file first");const f=new FormData();f.append("name",$("#nm").value);[...fl.files].forEach(x=>f.append("file",x));
+const b=$("#go"),x=new XMLHttpRequest();b.disabled=true;x.open("POST","/api/projects");
+x.upload.onprogress=v=>{if(v.lengthComputable){const k=Math.round(v.loaded/v.total*100);$("#pg").style.width=k+"%";b.textContent="Uploading "+k+"%"}};
+x.onload=()=>{let d={};try{d=JSON.parse(x.responseText)}catch(_){}if(x.status==200)location="/project/"+d.id;else{toast(d.error||"Upload failed");b.disabled=false;b.textContent="Deploy";$("#pg").style.width="0"}};
+x.onerror=()=>{toast("Network error");b.disabled=false;b.textContent="Deploy"};x.send(f)}
+load();setInterval(load,5000);</script>{% endblock %}
